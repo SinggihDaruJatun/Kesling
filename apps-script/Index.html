@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pemantauan Lingkungan Ruangan — Rumah Sakit</title>
+<style>
+  :root {
+    --primary: #0f766e;
+    --primary-dark: #115e59;
+    --accent: #f59e0b;
+    --bg: #f3f6f5;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --danger: #b91c1c;
+    --success: #15803d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .app-header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #fff;
+    padding: 1rem 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  }
+  .app-header h1 {
+    font-size: 1.15rem;
+    margin: 0;
+    flex: 1 1 100%;
+  }
+  .user-badge {
+    font-size: 0.8rem;
+    background: rgba(255,255,255,.18);
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+  }
+  .nav-tabs {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .nav-tabs button {
+    background: rgba(255,255,255,.12);
+    border: 1px solid transparent;
+    color: #fff;
+    padding: 0.4rem 0.9rem;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+  .nav-tabs button.active {
+    background: #fff;
+    color: var(--primary-dark);
+    font-weight: 600;
+  }
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 1rem;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,.05);
+  }
+  .card h2 { margin-top: 0; font-size: 1.05rem; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.75rem;
+  }
+  label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+    color: var(--muted);
+  }
+  input, select, textarea {
+    width: 100%;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    font-size: 0.95rem;
+    font-family: inherit;
+    background: #fff;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: 2px solid var(--primary);
+    border-color: var(--primary);
+  }
+  .btn {
+    display: inline-block;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    padding: 0.55rem 1.1rem;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .btn:hover { background: var(--primary-dark); }
+  .btn.secondary { background: #e5e7eb; color: var(--text); }
+  .btn.secondary:hover { background: #d1d5db; }
+  .btn.danger { background: var(--danger); }
+  .btn.small { padding: 0.3rem 0.7rem; font-size: 0.8rem; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.5rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th { background: #f9fafb; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: .03em; }
+  .table-wrap { overflow-x: auto; }
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .badge.ok { background: #dcfce7; color: var(--success); }
+  .badge.warn { background: #fef3c7; color: #b45309; }
+  .badge.err { background: #fee2e2; color: var(--danger); }
+  .badge.info { background: #e0f2fe; color: #0369a1; }
+  .notice {
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    color: #92400e;
+    padding: 0.7rem 0.9rem;
+    border-radius: 0.5rem;
+    font-size: 0.85rem;
+    margin-bottom: 1rem;
+  }
+  .error-box {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: var(--danger);
+    padding: 0.7rem 0.9rem;
+    border-radius: 0.5rem;
+    font-size: 0.85rem;
+    margin-bottom: 1rem;
+  }
+  .section { display: none; }
+  .section.active { display: block; }
+  .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.6rem;
+  }
+  .detail-item .k { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+  .detail-item .v { font-size: 0.95rem; font-weight: 600; }
+  .mono { font-family: Consolas, monospace; font-size: 0.85rem; }
+  .action-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
+  .hidden { display: none !important; }
+  .point-group {
+    border: 1px dashed var(--border);
+    border-radius: 0.5rem;
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+    background: #fafafa;
+  }
+  .hint { font-size: 0.78rem; color: var(--muted); margin-top: 0.15rem; }
+  @media (max-width: 640px) {
+    .app-header h1 { font-size: 1rem; }
+    .container { padding: 0.75rem; }
+    table { font-size: 0.78rem; }
+    th, td { padding: 0.4rem; }
+  }
+</style>
+</head>
+<body>
+<header class="app-header">
+  <h1>Pemantauan &amp; Pengawasan Lingkungan Ruangan Rumah Sakit</h1>
+  <div class="nav-tabs">
+    <button data-section="dashboard" class="active">Dashboard</button>
+    <button data-section="list">Pengukuran</button>
+    <button data-section="create">Input Baru</button>
+    <button data-section="masters">Master Data</button>
+  </div>
+  <span class="user-badge" id="userBadge">Memuat…</span>
+</header>
+
+<div class="container">
+  <div id="globalError" class="error-box hidden"></div>
+  <div class="notice">
+    <strong>Keterbatasan ACH:</strong> Aliran udara dari AC atau kipas dapat berupa resirkulasi dan tidak selalu merupakan udara luar. Kecepatan udara saja tidak menunjukkan pertukaran udara segar atau kepatuhan ACH; penilaian memerlukan data aliran dan volume yang sesuai.
+  </div>
+
+  <!-- DASHBOARD -->
+  <section id="sec-dashboard" class="section active">
+    <div class="card">
+      <h2>Ringkasan</h2>
+      <div class="grid" id="dashStats">
+        <div class="detail-item"><div class="k">Total Pengukuran</div><div class="v" id="statTotal">-</div></div>
+        <div class="detail-item"><div class="k">Belum Diverifikasi</div><div class="v" id="statPending">-</div></div>
+        <div class="detail-item"><div class="k">Sudah Diverifikasi</div><div class="v" id="statVerified">-</div></div>
+        <div class="detail-item"><div class="k">Kamar / Ruang</div><div class="v" id="statRooms">-</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Pengukuran Terbaru</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Waktu</th><th>Ruangan</th><th>Lux</th><th>Suhu (°C)</th><th>Kelembapan (%)</th><th>Noise (dB)</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="dashRecentBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIST -->
+  <section id="sec-list" class="section">
+    <div class="card">
+      <h2>Daftar Pengukuran</h2>
+      <div class="grid" style="margin-bottom:0.75rem">
+        <div>
+          <label for="filterWard">Filter Bangsal</label>
+          <select id="filterWard"><option value="">Semua</option></select>
+        </div>
+        <div>
+          <label for="filterStatus">Filter Status</label>
+          <select id="filterStatus">
+            <option value="">Semua</option>
+            <option value="pending">Belum Diverifikasi</option>
+            <option value="verified">Sudah Diverifikasi</option>
+          </select>
+        </div>
+        <div>
+          <label for="filterFrom">Dari Tanggal</label>
+          <input type="date" id="filterFrom">
+        </div>
+        <div>
+          <label for="filterTo">Sampai Tanggal</label>
+          <input type="date" id="filterTo">
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Waktu</th><th>Bangsal</th><th>Ruangan</th><th>Petugas</th><th>Lux</th><th>Suhu</th><th>Kelembapan</th><th>Noise</th><th>ΔP (Pa)</th><th>Status</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="listBody"></tbody>
+        </table>
+      </div>
+      <div id="listEmpty" class="hidden" style="text-align:center;color:var(--muted);padding:1rem">Tidak ada data.</div>
+    </div>
+  </section>
+
+  <!-- DETAIL MODAL -->
+  <div id="detailModal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:center;justify-content:center;padding:1rem">
+    <div class="card" style="max-width:720px;width:100%;max-height:90vh;overflow-y:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Detail Pengukuran</h2>
+        <button class="btn secondary small" id="closeDetail">Tutup</button>
+      </div>
+      <div id="detailContent" style="margin-top:1rem"></div>
+      <div class="action-row" id="detailActions"></div>
+    </div>
+  </div>
+
+  <!-- CREATE -->
+  <section id="sec-create" class="section">
+    <div class="card">
+      <h2>Input Pengukuran Baru</h2>
+      <form id="measurementForm">
+        <div class="grid">
+          <div>
+            <label for="mWard">Bangsal / Unit *</label>
+            <select id="mWard" required></select>
+          </div>
+          <div>
+            <label for="mRoom">Ruangan *</label>
+            <select id="mRoom" required></select>
+          </div>
+          <div>
+            <label for="mMeasuredAt">Waktu Pengukuran *</label>
+            <input type="datetime-local" id="mMeasuredAt" required>
+          </div>
+          <div>
+            <label for="mPetugas">Nama Petugas</label>
+            <input type="text" id="mPetugas" placeholder="Opsional">
+          </div>
+        </div>
+
+        <h3 style="margin-top:1rem;font-size:0.95rem">Titik Lux (dapat lebih dari satu)</h3>
+        <div id="luxPointsContainer"></div>
+        <button type="button" class="btn secondary small" id="addLuxPoint">+ Tambah Titik Lux</button>
+
+        <h3 style="margin-top:1rem;font-size:0.95rem">Parameter Lingkungan</h3>
+        <div class="grid">
+          <div>
+            <label for="mTemp">Suhu Udara (°C)</label>
+            <input type="number" step="0.1" id="mTemp" min="-50" max="60">
+          </div>
+          <div>
+            <label for="mHumidity">Kelembapan Relatif (%)</label>
+            <input type="number" step="0.1" id="mHumidity" min="0" max="100">
+          </div>
+          <div>
+            <label for="mNoise">Kebisingan (dB)</label>
+            <input type="number" step="0.1" id="mNoise" min="0" max="150">
+          </div>
+          <div>
+            <label for="mPressure">Selisih Tekanan (Pa)</label>
+            <input type="number" step="0.01" id="mPressure">
+            <div class="hint">Positif = ruang lebih tinggi, Negatif = ruang lebih rendah</div>
+          </div>
+        </div>
+
+        <h3 style="margin-top:1rem;font-size:0.95rem">Aliran Udara</h3>
+        <div class="grid">
+          <div>
+            <label for="mAirflowUnit">Satuan Kecepatan Angin</label>
+            <select id="mAirflowUnit">
+              <option value="m/s">m/s</option>
+              <!-- Kecepatan dicatat dalam m/s. -->
+            </select>
+          </div>
+        </div>
+        <div id="airflowPointsContainer"></div>
+        <button type="button" class="btn secondary small" id="addAirflowPoint">+ Tambah Titik Aliran</button>
+
+        <h3 style="margin-top:1rem;font-size:0.95rem">Dimensi Ruang &amp; Peralatan</h3>
+        <div class="grid">
+          <div>
+            <label for="mLength">Panjang (m)</label>
+            <input type="number" step="0.01" id="mLength" min="0">
+          </div>
+          <div>
+            <label for="mWidth">Lebar (m)</label>
+            <input type="number" step="0.01" id="mWidth" min="0">
+          </div>
+          <div>
+            <label for="mRadius">Radius (m)</label>
+            <input type="number" step="0.01" id="mRadius" min="0">
+            <div class="hint">Untuk ruang lingkar / area acuan</div>
+          </div>
+        </div>
+        <div id="devicePointsContainer"></div>
+        <button type="button" class="btn secondary small" id="addDevicePoint">+ Tambah Perangkat</button>
+
+        <div class="action-row">
+          <button type="submit" class="btn">Simpan Pengukuran</button>
+          <button type="reset" class="btn secondary">Reset Form</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- MASTERS -->
+  <section id="sec-masters" class="section">
+    <div class="card">
+      <h2>Master Ruangan &amp; Standar</h2>
+      <div class="grid" style="margin-bottom:1rem">
+        <div>
+          <label for="masterWardFilter">Filter Bangsal</label>
+          <select id="masterWardFilter"><option value="">Semua</option></select>
+        </div>
+      </div>
+
+      <h3 style="font-size:0.95rem;margin-top:0">Daftar Ruangan</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Kode</th><th>Nama Ruangan</th><th>Bangsal</th><th>Volume (m³)</th><th>Luas (m²)</th><th>Tinggi (m)</th><th>Aksi</th></tr>
+          </thead>
+          <tbody id="roomsBody"></tbody>
+        </table>
+      </div>
+      <div class="action-row">
+        <button class="btn small" id="addRoomBtn">+ Tambah Ruangan</button>
+      </div>
+
+      <h3 style="font-size:0.95rem;margin-top:1.5rem">Standar Lingkungan per Ruangan</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Ruangan</th><th>Lux Min</th><th>Lux Max</th><th>Suhu Min</th><th>Suhu Max</th><th>Kelembapan Min</th><th>Kelembapan Max</th><th>Noise Max (dB)</th><th>ΔP Min (Pa)</th><th>Aksi</th></tr>
+          </thead>
+          <tbody id="standardsBody"></tbody>
+        </table>
+      </div>
+      <div class="action-row">
+        <button class="btn small" id="addStandardBtn">+ Tambah Standar</button>
+      </div>
+    </div>
+
+    <!-- Room Modal -->
+    <div id="roomModal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:center;justify-content:center;padding:1rem">
+      <div class="card" style="max-width:500px;width:100%">
+        <h2 id="roomModalTitle">Tambah Ruangan</h2>
+        <form id="roomForm">
+          <input type="hidden" id="roomId">
+          <div class="grid">
+            <div><label for="roomCode">Kode *</label><input type="text" id="roomCode" required></div>
+            <div><label for="roomWard">Bangsal *</label><select id="roomWard" required></select></div>
+            <div style="grid-column:1/-1"><label for="roomName">Nama Ruangan *</label><input type="text" id="roomName" required></div>
+            <div><label for="roomVolume">Volume (m³)</label><input type="number" step="0.01" id="roomVolume" min="0"></div>
+            <div><label for="roomArea">Luas (m²)</label><input type="number" step="0.01" id="roomArea" min="0"></div>
+            <div><label for="roomHeight">Tinggi (m)</label><input type="number" step="0.01" id="roomHeight" min="0"></div>
+            <div><label for="roomType">Tipe Ruangan</label><input type="text" id="roomType" placeholder="e.g. ICU, OK, Rawat Inap"></div>
+          </div>
+          <div class="action-row">
+            <button type="submit" class="btn">Simpan</button>
+            <button type="button" class="btn secondary" id="cancelRoom">Batal</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Standard Modal -->
+    <div id="standardModal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:center;justify-content:center;padding:1rem">
+      <div class="card" style="max-width:560px;width:100%;max-height:90vh;overflow-y:auto">
+        <h2 id="standardModalTitle">Tambah Standar</h2>
+        <form id="standardForm">
+          <input type="hidden" id="standardId">
+          <div class="grid">
+            <div style="grid-column:1/-1"><label for="stdRoom">Ruangan *</label><select id="stdRoom" required></select></div>
+            <div><label for="stdLuxMin">Lux Min</label><input type="number" step="0.1" id="stdLuxMin" min="0"></div>
+            <div><label for="stdLuxMax">Lux Max</label><input type="number" step="0.1" id="stdLuxMax" min="0"></div>
+            <div><label for="stdTempMin">Suhu Min (°C)</label><input type="number" step="0.1" id="stdTempMin"></div>
+            <div><label for="stdTempMax">Suhu Max (°C)</label><input type="number" step="0.1" id="stdTempMax"></div>
+            <div><label for="stdHumMin">Kelembapan Min (%)</label><input type="number" step="0.1" id="stdHumMin" min="0" max="100"></div>
+            <div><label for="stdHumMax">Kelembapan Max (%)</label><input type="number" step="0.1" id="stdHumMax" min="0" max="100"></div>
+            <div><label for="stdNoiseMax">Noise Max (dB)</label><input type="number" step="0.1" id="stdNoiseMax" min="0"></div>
+            <div><label for="stdPressureMin">ΔP Min (Pa)</label><input type="number" step="0.01" id="stdPressureMin"></div>
+          </div>
+          <div class="action-row">
+            <button type="submit" class="btn">Simpan</button>
+            <button type="button" class="btn secondary" id="cancelStandard">Batal</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ============================================================
+   Apps Script frontend — Pemantauan Lingkungan Ruangan RS
+   Backend contract (google.script.run.api):
+     init() -> { user, rooms, wards, standards }
+     listMeasurements(filters) -> [measurement]
+     createMeasurement(payload) -> measurement
+     verifyMeasurement(id, note?) -> measurement
+     listMasters() -> { rooms, wards, standards }
+     saveRoom(payload) -> room
+     saveStandard(payload) -> standard
+   ============================================================ */
+
+var state = {
+  user: null,
+  wards: [],
+  rooms: [],
+  standards: [],
+  measurements: [],
+  luxPointIndex: 0,
+  airflowPointIndex: 0,
+  devicePointIndex: 0
+};
+
+/* ---------- API helper ---------- */
+function api(action, payload) {
+  return new Promise(function(resolve, reject) {
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      reject(new Error('google.script.run tidak tersedia — jalankan di Apps Script.'));
+      return;
+    }
+    google.script.run
+      .withSuccessHandler(function(result) {
+        if (result && result.error) {
+          reject(new Error(result.error));
+        } else {
+          resolve(result);
+        }
+      })
+      .withFailureHandler(function(err) {
+        reject(new Error(err && err.message ? err.message : String(err)));
+      })
+      .api(action, payload || {});
+  });
+}
+
+/* ---------- DOM helpers (safe insertion — never innerHTML with data) ---------- */
+function el(tag, className, text) {
+  var node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+function clearChildren(node) {
+  while (node.firstChild) node.removeChild(node.firstChild);
+}
+function showError(msg) {
+  var box = document.getElementById('globalError');
+  if (!msg) { box.classList.add('hidden'); return; }
+  clearChildren(box);
+  box.appendChild(document.createTextNode(msg));
+  box.classList.remove('hidden');
+}
+function fmtDateTime(v) {
+  if (!v) return '-';
+  try {
+    var d = new Date(v);
+    if (isNaN(d.getTime())) return String(v);
+    return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+  } catch (e) { return String(v); }
+}
+function fmtNum(v, digits) {
+  if (v === null || v === undefined || v === '') return '-';
+  var n = Number(v);
+  if (isNaN(n)) return String(v);
+  return n.toFixed(digits === undefined ? 1 : digits);
+}
+function statusBadge(status) {
+  var map = {
+    verified:   ['ok',   'Terverifikasi'],
+    pending:    ['warn', 'Belum Verifikasi'],
+    rejected:   ['err',  'Ditolak'],
+    draft:      ['info', 'Draft']
+  };
+  var m = map[status] || ['info', status || 'Tidak diketahui'];
+  var b = el('span', 'badge ' + m[0], m[1]);
+  return b;
+}
+function roomName(id) {
+  for (var i = 0; i < state.rooms.length; i++) {
+    if (String(state.rooms[i].id) === String(id)) return state.rooms[i].name || state.rooms[i].code || id;
+  }
+  return id;
+}
+function wardName(id) {
+  for (var i = 0; i < state.wards.length; i++) {
+    if (String(state.wards[i].id) === String(id)) return state.wards[i].name || id;
+  }
+  return id;
+}
+function roomById(id) {
+  for (var i = 0; i < state.rooms.length; i++) {
+    if (String(state.rooms[i].id) === String(id)) return state.rooms[i];
+  }
+  return null;
+}
+function standardByRoomId(roomId) {
+  for (var i = 0; i < state.standards.length; i++) {
+    if (String(state.standards[i].room_id) === String(roomId)) return state.standards[i];
+  }
+  return null;
+}
+
+/* ---------- Navigation ---------- */
+document.querySelectorAll('.nav-tabs button').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.nav-tabs button').forEach(function(b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    var target = btn.getAttribute('data-section');
+    document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('active'); });
+    document.getElementById('sec-' + target).classList.add('active');
+    if (target === 'list') loadMeasurements();
+    if (target === 'dashboard') loadDashboard();
+    if (target === 'masters') loadMasters();
+  });
+});
+
+/* ---------- Init ---------- */
+async function init() {
+  try {
+    var data = await api('init');
+    state.user = data.user || null;
+    state.wards = data.wards || [];
+    state.rooms = data.rooms || [];
+    state.standards = data.standards || [];
+
+    var badge = document.getElementById('userBadge');
+    if (state.user) {
+      var name = state.user.name || state.user.email || state.user.id || 'Pengguna';
+      badge.textContent = name;
+    } else {
+      badge.textContent = 'Belum login';
+    }
+
+    populateWardSelects();
+    populateRoomSelects();
+    addLuxPoint();
+    addAirflowPoint();
+    loadDashboard();
+  } catch (e) {
+    showError('Gagal memuat data awal: ' + e.message);
+  }
+}
+
+function populateWardSelects() {
+  var ids = ['filterWard', 'masterWardFilter', 'mWard', 'roomWard'];
+  ids.forEach(function(id) {
+    var sel = document.getElementById(id);
+    if (!sel) return;
+    var first = sel.options[0];
+    clearChildren(sel);
+    if (first && first.value === '') sel.appendChild(first);
+    state.wards.forEach(function(w) {
+      var opt = document.createElement('option');
+      opt.value = w.id;
+      opt.textContent = w.name || w.code || w.id;
+      sel.appendChild(opt);
+    });
+  });
+}
+
+function populateRoomSelects() {
+  var sel = document.getElementById('mRoom');
+  clearChildren(sel);
+  var opt0 = document.createElement('option');
+  opt0.value = ''; opt0.textContent = '— Pilih Ruangan —';
+  sel.appendChild(opt0);
+  state.rooms.forEach(function(r) {
+    var opt = document.createElement('option');
+    opt.value = r.id;
+    opt.textContent = (r.code ? r.code + ' — ' : '') + (r.name || r.id);
+    sel.appendChild(opt);
+  });
+
+  var stdSel = document.getElementById('stdRoom');
+  clearChildren(stdSel);
+  var optS0 = document.createElement('option');
+  optS0.value = ''; optS0.textContent = '— Pilih Ruangan —';
+  stdSel.appendChild(optS0);
+  state.rooms.forEach(function(r) {
+    var opt = document.createElement('option');
+    opt.value = r.id;
+    opt.textContent = (r.code ? r.code + ' — ' : '') + (r.name || r.id);
+    stdSel.appendChild(opt);
+  });
+}
+
+/* ---------- Dynamic point rows ---------- */
+function addLuxPoint() {
+  state.luxPointIndex++;
+  var idx = state.luxPointIndex;
+  var wrap = document.createElement('div');
+  wrap.className = 'point-group';
+  wrap.id = 'luxPoint_' + idx;
+  var grid = document.createElement('div');
+  grid.className = 'grid';
+  grid.style.gridTemplateColumns = 'repeat(auto-fit,minmax(140px,1fr))';
+
+  var d1 = el('div');
+  d1.appendChild(el('label', null, 'Titik'));
+  var inpLabel = document.createElement('input');
+  inpLabel.type = 'text';
+  inpLabel.name = 'lux_label_' + idx;
+  inpLabel.placeholder = 'e.g. Langit-langit A1';
+  d1.appendChild(inpLabel);
+
+  var d2 = el('div');
+  d2.appendChild(el('label', null, 'Nilai Lux'));
+  var inpVal = document.createElement('input');
+  inpVal.type = 'number';
+  inpVal.step = '0.1';
+  inpVal.min = '0';
+  inpVal.name = 'lux_value_' + idx;
+  inpVal.placeholder = '0';
+  d2.appendChild(inpVal);
+
+  var d3 = el('div');
+  d3.style.display = 'flex';
+  d3.style.alignItems = 'flex-end';
+  var btn = el('button', 'btn secondary small', 'Hapus');
+  btn.type = 'button';
+  btn.addEventListener('click', function() { wrap.parentNode.removeChild(wrap); });
+  d3.appendChild(btn);
+
+  grid.appendChild(d1); grid.appendChild(d2); grid.appendChild(d3);
+  wrap.appendChild(grid);
+  document.getElementById('luxPointsContainer').appendChild(wrap);
+}
+
+function addAirflowPoint() {
+  state.airflowPointIndex++;
+  var idx = state.airflowPointIndex;
+  var wrap = document.createElement('div');
+  wrap.className = 'point-group';
+  wrap.id = 'airflowPoint_' + idx;
+  var grid = document.createElement('div');
+  grid.className = 'grid';
+  grid.style.gridTemplateColumns = 'repeat(auto-fit,minmax(140px,1fr))';
+
+  var d1 = el('div');
+  d1.appendChild(el('label', null, 'Lokasi'));
+  var inpLoc = document.createElement('input');
+  inpLoc.type = 'text';
+  inpLoc.name = 'af_location_' + idx;
+  inpLoc.placeholder = 'e.g. Kipas exhaust barat';
+  d1.appendChild(inpLoc);
+
+  var d2 = el('div');
+  d2.appendChild(el('label', null, 'Kecepatan (maks 5 ' + document.getElementById('mAirflowUnit').value + ')'));
+  var inpVel = document.createElement('input');
+  inpVel.type = 'number';
+  inpVel.step = '0.01';
+  inpVel.min = '0';
+  inpVel.max = '5';
+  inpVel.name = 'af_velocity_' + idx;
+  inpVel.placeholder = '0–5';
+  d2.appendChild(inpVel);
+
+  var d3 = el('div');
+  d3.style.display = 'flex';
+  d3.style.alignItems = 'flex-end';
+  var btn = el('button', 'btn secondary small', 'Hapus');
+  btn.type = 'button';
+  btn.addEventListener('click', function() { wrap.parentNode.removeChild(wrap); });
+  d3.appendChild(btn);
+
+  grid.appendChild(d1); grid.appendChild(d2); grid.appendChild(d3);
+  wrap.appendChild(grid);
+  document.getElementById('airflowPointsContainer').appendChild(wrap);
+}
+
+function addDevicePoint() {
+  state.devicePointIndex++;
+  var idx = state.devicePointIndex;
+  var wrap = document.createElement('div');
+  wrap.className = 'point-group';
+  wrap.id = 'devicePoint_' + idx;
+  var grid = document.createElement('div');
+  grid.className = 'grid';
+  grid.style.gridTemplateColumns = 'repeat(auto-fit,minmax(140px,1fr))';
+
+  var d1 = el('div');
+  d1.appendChild(el('label', null, 'Tipe Perangkat'));
+  var sel = document.createElement('select');
+  sel.name = 'dev_type_' + idx;
+  ['AC', 'Exhaust', 'Fan'].forEach(function(t) {
+    var opt = document.createElement('option');
+    opt.value = t.toLowerCase();
+    opt.textContent = t;
+    sel.appendChild(opt);
+  });
+  d1.appendChild(sel);
+
+  var d2 = el('div');
+  d2.appendChild(el('label', null, 'Lokasi / Label'));
+  var inpLoc = document.createElement('input');
+  inpLoc.type = 'text';
+  inpLoc.name = 'dev_location_' + idx;
+  inpLoc.placeholder = 'e.g. AC unit 2';
+  d2.appendChild(inpLoc);
+
+  var d3 = el('div');
+  d3.style.display = 'flex';
+  d3.style.alignItems = 'flex-end';
+  var btn = el('button', 'btn secondary small', 'Hapus');
+  btn.type = 'button';
+  btn.addEventListener('click', function() { wrap.parentNode.removeChild(wrap); });
+  d3.appendChild(btn);
+
+  grid.appendChild(d1); grid.appendChild(d2); grid.appendChild(d3);
+  wrap.appendChild(grid);
+  document.getElementById('devicePointsContainer').appendChild(wrap);
+}
+
+document.getElementById('addLuxPoint').addEventListener('click', addLuxPoint);
+document.getElementById('addAirflowPoint').addEventListener('click', addAirflowPoint);
+document.getElementById('addDevicePoint').addEventListener('click', addDevicePoint);
+
+/* ---------- Collect form data ---------- */
+function numberOrNull(value) {
+  return value === '' ? null : Number(value);
+}
+function collectPoints(containerId, prefix) {
+  var container = document.getElementById(containerId);
+  var points = [];
+  var children = container.children;
+  for (var i = 0; i < children.length; i++) {
+    var wrap = children[i];
+    var idx = wrap.id.split('_')[1];
+    if (prefix === 'lux') {
+      var label = wrap.querySelector('[name="lux_label_' + idx + '"]').value.trim();
+      var val = wrap.querySelector('[name="lux_value_' + idx + '"]').value;
+      if (label || val) points.push({ label: label, value: parseFloat(val) || 0 });
+    } else if (prefix === 'af') {
+      var loc = wrap.querySelector('[name="af_location_' + idx + '"]').value.trim();
+      var vel = wrap.querySelector('[name="af_velocity_' + idx + '"]').value;
+      var v = parseFloat(vel);
+      if (v > 5) {
+        showError('Kecepatan angin tidak boleh lebih dari 5 ' + document.getElementById('mAirflowUnit').value + '.');
+        return null;
+      }
+      if (loc || vel) points.push({ location: loc, velocity: v || 0 });
+    } else if (prefix === 'dev') {
+      var dtype = wrap.querySelector('[name="dev_type_' + idx + '"]').value;
+      var dloc = wrap.querySelector('[name="dev_location_' + idx + '"]').value.trim();
+      if (dtype || dloc) points.push({ device_type: dtype, location: dloc });
+    }
+  }
+  return points;
+}
+
+/* ---------- Measurement form submit ---------- */
+document.getElementById('measurementForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  showError(null);
+
+  var luxPoints = collectPoints('luxPointsContainer', 'lux');
+  var afPoints = collectPoints('airflowPointsContainer', 'af');
+  var devPoints = collectPoints('devicePointsContainer', 'dev');
+  if (luxPoints === null || afPoints === null || devPoints === null) return;
+
+  var payload = {
+    ward_id: document.getElementById('mWard').value,
+    room_id: document.getElementById('mRoom').value,
+    measured_at: document.getElementById('mMeasuredAt').value,
+    petugas: document.getElementById('mPetugas').value.trim() || null,
+    lux_points: luxPoints,
+    temp_value: numberOrNull(document.getElementById('mTemp').value),
+    humidity_value: numberOrNull(document.getElementById('mHumidity').value),
+    noise_value: numberOrNull(document.getElementById('mNoise').value),
+    pressure_diff_pa: numberOrNull(document.getElementById('mPressure').value),
+    airflow_unit: document.getElementById('mAirflowUnit').value,
+    airflow_points: afPoints,
+    length_m: numberOrNull(document.getElementById('mLength').value),
+    width_m: numberOrNull(document.getElementById('mWidth').value),
+    radius_m: numberOrNull(document.getElementById('mRadius').value),
+    device_points: devPoints
+  };
+
+  try {
+    var result = await api('createMeasurement', payload);
+    showError(null);
+    alert('Pengukuran berhasil disimpan.');
+    document.getElementById('measurementForm').reset();
+    // reset dynamic points
+    clearChildren(document.getElementById('luxPointsContainer'));
+    clearChildren(document.getElementById('airflowPointsContainer'));
+    clearChildren(document.getElementById('devicePointsContainer'));
+    addLuxPoint(); addAirflowPoint();
+    loadDashboard();
+  } catch (err) {
+    showError('Gagal menyimpan: ' + err.message);
+  }
+});
+
+/* ---------- Measurements list ---------- */
+async function loadMeasurements() {
+  try {
+    var filters = {
+      ward_id: document.getElementById('filterWard').value || null,
+      status: document.getElementById('filterStatus').value || null,
+      from: document.getElementById('filterFrom').value || null,
+      to: document.getElementById('filterTo').value || null
+    };
+    var data = await api('listMeasurements', filters);
+    state.measurements = data || [];
+    renderMeasurementList();
+  } catch (e) {
+    showError('Gagal memuat pengukuran: ' + e.message);
+  }
+}
+
+document.getElementById('filterWard').addEventListener('change', loadMeasurements);
+document.getElementById('filterStatus').addEventListener('change', loadMeasurements);
+document.getElementById('filterFrom').addEventListener('change', loadMeasurements);
+document.getElementById('filterTo').addEventListener('change', loadMeasurements);
+
+function renderMeasurementList() {
+  var tbody = document.getElementById('listBody');
+  clearChildren(tbody);
+  var empty = document.getElementById('listEmpty');
+
+  if (!state.measurements.length) {
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+
+  state.measurements.forEach(function(m) {
+    var tr = document.createElement('tr');
+
+    tr.appendChild(el('td', null, fmtDateTime(m.measured_at)));
+    tr.appendChild(el('td', null, wardName(m.ward_id)));
+    tr.appendChild(el('td', null, roomName(m.room_id)));
+    tr.appendChild(el('td', null, m.petugas || '-'));
+    tr.appendChild(el('td', 'mono', m.lux_avg !== undefined ? fmtNum(m.lux_avg) : (m.lux_points && m.lux_points.length ? fmtNum(avgLux(m.lux_points)) : '-')));
+    tr.appendChild(el('td', 'mono', fmtNum(m.temp_value)));
+    tr.appendChild(el('td', 'mono', fmtNum(m.humidity_value)));
+    tr.appendChild(el('td', 'mono', fmtNum(m.noise_value)));
+    tr.appendChild(el('td', 'mono', fmtNum(m.pressure_diff_pa, 2)));
+
+    var tdStatus = document.createElement('td');
+    tdStatus.appendChild(statusBadge(m.status));
+    tr.appendChild(tdStatus);
+
+    var tdAction = document.createElement('td');
+    var btnDetail = el('button', 'btn secondary small', 'Detail');
+    btnDetail.addEventListener('click', function() { openDetail(m.id); });
+    tdAction.appendChild(btnDetail);
+    tr.appendChild(tdAction);
+
+    tbody.appendChild(tr);
+  });
+}
+
+function avgLux(points) {
+  if (!points || !points.length) return null;
+  var sum = 0, count = 0;
+  points.forEach(function(p) {
+    var v = typeof p === 'object' ? (p.value !== undefined ? p.value : p.lux) : p;
+    if (v !== null && v !== undefined && !isNaN(Number(v))) { sum += Number(v); count++; }
+  });
+  return count ? sum / count : null;
+}
+
+/* ---------- Detail modal ---------- */
+async function openDetail(id) {
+  var m = null;
+  for (var i = 0; i < state.measurements.length; i++) {
+    if (String(state.measurements[i].id) === String(id)) { m = state.measurements[i]; break; }
+  }
+  if (!m) {
+    // try fetching single via listMeasurements with id filter fallback
+    try {
+      var data = await api('listMeasurements', { id: id });
+      if (data && data.length) m = data[0];
+    } catch (e) { /* ignore */ }
+  }
+  if (!m) { showError('Data tidak ditemukan.'); return; }
+
+  var container = document.getElementById('detailContent');
+  clearChildren(container);
+
+  // Header info
+  var grid = el('div', 'detail-grid');
+  function addItem(k, v) {
+    var d = el('div', 'detail-item');
+    d.appendChild(el('div', 'k', k));
+    d.appendChild(el('div', 'v', v === null || v === undefined || v === '' ? '-' : v));
+    grid.appendChild(d);
+  }
+  addItem('Waktu', fmtDateTime(m.measured_at));
+  addItem('Bangsal', wardName(m.ward_id));
+  addItem('Ruangan', roomName(m.room_id));
+  addItem('Petugas', m.petugas);
+  addItem('Status', m.status);
+  container.appendChild(grid);
+
+  // Lux points
+  if (m.lux_points && m.lux_points.length) {
+    container.appendChild(el('h3', null, 'Titik Lux'));
+    var tbl = document.createElement('table');
+    var thead = document.createElement('thead');
+    var htr = document.createElement('tr');
+    ['Titik', 'Nilai (lux)'].forEach(function(h) { htr.appendChild(el('th', null, h)); });
+    thead.appendChild(htr);
+    tbl.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    m.lux_points.forEach(function(p) {
+      var tr = document.createElement('tr');
+      tr.appendChild(el('td', null, p.label || p.location || '-'));
+      var v = p.value !== undefined ? p.value : (p.lux !== undefined ? p.lux : '-');
+      tr.appendChild(el('td', 'mono', fmtNum(v)));
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);
+    container.appendChild(tbl);
+  }
+
+  // Environment params
+  container.appendChild(el('h3', null, 'Parameter Lingkungan'));
+  var envGrid = el('div', 'detail-grid');
+  function addEnv(k, v, unit) {
+    var d = el('div', 'detail-item');
+    d.appendChild(el('div', 'k', k));
+    d.appendChild(el('div', 'v', (v === null || v === undefined || v === '') ? '-' : fmtNum(v) + (unit || '')));
+    envGrid.appendChild(d);
+  }
+  addEnv('Suhu', m.temp_value, ' °C');
+  addEnv('Kelembapan', m.humidity_value, ' %');
+  addEnv('Noise', m.noise_value, ' dB');
+  addEnv('ΔP', m.pressure_diff_pa, ' Pa');
+  addEnv('Satuan Angin', m.airflow_unit);
+  container.appendChild(envGrid);
+
+  // Airflow points
+  if (m.airflow_points && m.airflow_points.length) {
+    container.appendChild(el('h3', null, 'Titik Aliran Udara'));
+    var tbl2 = document.createElement('table');
+    var thead2 = document.createElement('thead');
+    var htr2 = document.createElement('tr');
+    ['Lokasi', 'Kecepatan', 'Satuan'].forEach(function(h) { htr2.appendChild(el('th', null, h)); });
+    thead2.appendChild(htr2);
+    tbl2.appendChild(thead2);
+    var tbody2 = document.createElement('tbody');
+    m.airflow_points.forEach(function(p) {
+      var tr = document.createElement('tr');
+      tr.appendChild(el('td', null, p.location || '-'));
+      tr.appendChild(el('td', 'mono', fmtNum(p.velocity)));
+      tr.appendChild(el('td', null, m.airflow_unit || '-'));
+      tbody2.appendChild(tr);
+    });
+    tbl2.appendChild(tbody2);
+    container.appendChild(tbl2);
+  }
+
+  // Device points
+  if (m.device_points && m.device_points.length) {
+    container.appendChild(el('h3', null, 'Perangkat'));
+    var tbl3 = document.createElement('table');
+    var thead3 = document.createElement('thead');
+    var htr3 = document.createElement('tr');
+    ['Tipe', 'Lokasi'].forEach(function(h) { htr3.appendChild(el('th', null, h)); });
+    thead3.appendChild(htr3);
+    tbl3.appendChild(thead3);
+    var tbody3 = document.createElement('tbody');
+    m.device_points.forEach(function(p) {
+      var tr = document.createElement('tr');
+      tr.appendChild(el('td', null, p.device_type ? p.device_type.toUpperCase() : '-'));
+      tr.appendChild(el('td', null, p.location || '-'));
+      tbody3.appendChild(tr);
+    });
+    tbl3.appendChild(tbody3);
+    container.appendChild(tbl3);
+  }
+
+  // Dimensions
+  if (m.length_m || m.width_m || m.radius_m) {
+    container.appendChild(el('h3', null, 'Dimensi'));
+    var dimGrid = el('div', 'detail-grid');
+    function addDim(k, v) {
+      var d = el('div', 'detail-item');
+      d.appendChild(el('div', 'k', k));
+      d.appendChild(el('div', 'v', v ? fmtNum(v, 2) + ' m' : '-'));
+      dimGrid.appendChild(d);
+    }
+    addDim('Panjang', m.length_m);
+    addDim('Lebar', m.width_m);
+    addDim('Radius', m.radius_m);
+    container.appendChild(dimGrid);
+  }
+
+  // Verification section
+  var actionsDiv = document.getElementById('detailActions');
+  clearChildren(actionsDiv);
+
+  if (m.status === 'pending' || m.status === 'draft') {
+    var noteInput = document.createElement('input');
+    noteInput.type = 'text';
+    noteInput.placeholder = 'Catatan verifikasi (opsional)';
+    noteInput.style.flex = '1';
+    noteInput.id = 'verifyNote';
+    actionsDiv.appendChild(noteInput);
+
+    var btnVerify = el('button', 'btn', 'Verifikasi');
+    btnVerify.addEventListener('click', async function() {
+      try {
+        await api('verifyMeasurement', { id: m.id, note: noteInput.value.trim() || null });
+        showError(null);
+        alert('Pengukuran berhasil diverifikasi.');
+        document.getElementById('detailModal').classList.add('hidden');
+        loadMeasurements();
+        loadDashboard();
+      } catch (e) {
+        showError('Gagal verifikasi: ' + e.message);
+      }
+    });
+    actionsDiv.appendChild(btnVerify);
+  }
+
+  if (m.verified_at || m.verified_by) {
+    var info = el('div', 'hint');
+    info.textContent = 'Diverifikasi: ' + (m.verified_by || '-') + ' pada ' + fmtDateTime(m.verified_at);
+    container.appendChild(info);
+  }
+
+  document.getElementById('detailModal').classList.remove('hidden');
+}
+
+document.getElementById('closeDetail').addEventListener('click', function() {
+  document.getElementById('detailModal').classList.add('hidden');
+});
+document.getElementById('detailModal').addEventListener('click', function(e) {
+  if (e.target === this) this.classList.add('hidden');
+});
+
+/* ---------- Dashboard ---------- */
+async function loadDashboard() {
+  try {
+    var data = await api('listMeasurements', {});
+    var measurements = data || [];
+
+    document.getElementById('statTotal').textContent = measurements.length;
+    document.getElementById('statPending').textContent = measurements.filter(function(m) { return m.status === 'pending' || m.status === 'draft'; }).length;
+    document.getElementById('statVerified').textContent = measurements.filter(function(m) { return m.status === 'verified'; }).length;
+    document.getElementById('statRooms').textContent = state.rooms.length;
+
+    // Recent 10
+    var sorted = measurements.slice().sort(function(a, b) {
+      return new Date(b.measured_at) - new Date(a.measured_at);
+    }).slice(0, 10);
+
+    var tbody = document.getElementById('dashRecentBody');
+    clearChildren(tbody);
+    sorted.forEach(function(m) {
+      var tr = document.createElement('tr');
+      tr.appendChild(el('td', null, fmtDateTime(m.measured_at)));
+      tr.appendChild(el('td', null, roomName(m.room_id)));
+      tr.appendChild(el('td', 'mono', m.lux_avg !== undefined ? fmtNum(m.lux_avg) : (m.lux_points && m.lux_points.length ? fmtNum(avgLux(m.lux_points)) : '-')));
+      tr.appendChild(el('td', 'mono', fmtNum(m.temp_value)));
+      tr.appendChild(el('td', 'mono', fmtNum(m.humidity_value)));
+      tr.appendChild(el('td', 'mono', fmtNum(m.noise_value)));
+      var tdS = document.createElement('td');
+      tdS.appendChild(statusBadge(m.status));
+      tr.appendChild(tdS);
+      tbody.appendChild(tr);
+    });
+  } catch (e) {
+    showError('Gagal memuat dashboard: ' + e.message);
+  }
+}
+
+/* ---------- Masters ---------- */
+async function loadMasters() {
+  try {
+    var data = await api('listMasters');
+    if (data.rooms) state.rooms = data.rooms;
+    if (data.wards) state.wards = data.wards;
+    if (data.standards) state.standards = data.standards;
+    populateWardSelects();
+    populateRoomSelects();
+    renderRoomsTable();
+    renderStandardsTable();
+  } catch (e) {
+    // fallback to state from init
+    renderRoomsTable();
+    renderStandardsTable();
+  }
+}
+
+function renderRoomsTable() {
+  var tbody = document.getElementById('roomsBody');
+  clearChildren(tbody);
+  var filterWard = document.getElementById('masterWardFilter').value;
+  state.rooms.forEach(function(r) {
+    if (filterWard && String(r.ward_id) !== String(filterWard)) return;
+    var tr = document.createElement('tr');
+    tr.appendChild(el('td', 'mono', r.code || '-'));
+    tr.appendChild(el('td', null, r.name || '-'));
+    tr.appendChild(el('td', null, wardName(r.ward_id)));
+    tr.appendChild(el('td', 'mono', r.volume_m3 ? fmtNum(r.volume_m3, 2) : '-'));
+    tr.appendChild(el('td', 'mono', r.area_m2 ? fmtNum(r.area_m2, 2) : '-'));
+    tr.appendChild(el('td', 'mono', r.height_m ? fmtNum(r.height_m, 2) : '-'));
+    var tdA = document.createElement('td');
+    var btnEdit = el('button', 'btn secondary small', 'Edit');
+    btnEdit.addEventListener('click', function() { openRoomModal(r); });
+    tdA.appendChild(btnEdit);
+    tr.appendChild(tdA);
+    tbody.appendChild(tr);
+  });
+}
+
+function renderStandardsTable() {
+  var tbody = document.getElementById('standardsBody');
+  clearChildren(tbody);
+  state.standards.forEach(function(s) {
+    var tr = document.createElement('tr');
+    tr.appendChild(el('td', null, roomName(s.room_id)));
+    tr.appendChild(el('td', 'mono', s.lux_min !== undefined ? fmtNum(s.lux_min) : '-'));
+    tr.appendChild(el('td', 'mono', s.lux_max !== undefined ? fmtNum(s.lux_max) : '-'));
+    tr.appendChild(el('td', 'mono', s.temp_min !== undefined ? fmtNum(s.temp_min) : '-'));
+    tr.appendChild(el('td', 'mono', s.temp_max !== undefined ? fmtNum(s.temp_max) : '-'));
+    tr.appendChild(el('td', 'mono', s.humidity_min !== undefined ? fmtNum(s.humidity_min) : '-'));
+    tr.appendChild(el('td', 'mono', s.humidity_max !== undefined ? fmtNum(s.humidity_max) : '-'));
+    tr.appendChild(el('td', 'mono', s.noise_max !== undefined ? fmtNum(s.noise_max) : '-'));
+    tr.appendChild(el('td', 'mono', s.pressure_diff_min_pa !== undefined ? fmtNum(s.pressure_diff_min_pa, 2) : '-'));
+    var tdA = document.createElement('td');
+    var btnEdit = el('button', 'btn secondary small', 'Edit');
+    btnEdit.addEventListener('click', function() { openStandardModal(s); });
+    tdA.appendChild(btnEdit);
+    tr.appendChild(tdA);
+    tbody.appendChild(tr);
+  });
+}
+
+document.getElementById('masterWardFilter').addEventListener('change', renderRoomsTable);
+
+/* ---------- Room modal ---------- */
+document.getElementById('addRoomBtn').addEventListener('click', function() {
+  openRoomModal(null);
+});
+document.getElementById('cancelRoom').addEventListener('click', function() {
+  document.getElementById('roomModal').classList.add('hidden');
+});
+
+function openRoomModal(room) {
+  document.getElementById('roomModalTitle').textContent = room ? 'Edit Ruangan' : 'Tambah Ruangan';
+  document.getElementById('roomId').value = room ? room.id : '';
+  document.getElementById('roomCode').value = room ? (room.code || '') : '';
+  document.getElementById('roomName').value = room ? (room.name || '') : '';
+  document.getElementById('roomWard').value = room ? (room.ward_id || '') : '';
+  document.getElementById('roomVolume').value = room && room.volume_m3 ? room.volume_m3 : '';
+  document.getElementById('roomArea').value = room && room.area_m2 ? room.area_m2 : '';
+  document.getElementById('roomHeight').value = room && room.height_m ? room.height_m : '';
+  document.getElementById('roomType').value = room ? (room.type || '') : '';
+  document.getElementById('roomModal').classList.remove('hidden');
+}
+
+document.getElementById('roomForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  var payload = {
+    id: document.getElementById('roomId').value || null,
+    code: document.getElementById('roomCode').value.trim(),
+    name: document.getElementById('roomName').value.trim(),
+    ward_id: document.getElementById('roomWard').value,
+    volume_m3: numberOrNull(document.getElementById('roomVolume').value),
+    area_m2: numberOrNull(document.getElementById('roomArea').value),
+    height_m: numberOrNull(document.getElementById('roomHeight').value),
+    type: document.getElementById('roomType').value.trim() || null
+  };
+  try {
+    await api('saveRoom', payload);
+    showError(null);
+    document.getElementById('roomModal').classList.add('hidden');
+    await loadMasters();
+    populateRoomSelects();
+    alert('Ruangan berhasil disimpan.');
+  } catch (err) {
+    showError('Gagal menyimpan ruangan: ' + err.message);
+  }
+});
+
+/* ---------- Standard modal ---------- */
+document.getElementById('addStandardBtn').addEventListener('click', function() {
+  openStandardModal(null);
+});
+document.getElementById('cancelStandard').addEventListener('click', function() {
+  document.getElementById('standardModal').classList.add('hidden');
+});
+
+function openStandardModal(std) {
+  document.getElementById('standardModalTitle').textContent = std ? 'Edit Standar' : 'Tambah Standar';
+  document.getElementById('standardId').value = std ? std.id : '';
+  document.getElementById('stdRoom').value = std ? (std.room_id || '') : '';
+  document.getElementById('stdLuxMin').value = std && std.lux_min !== undefined ? std.lux_min : '';
+  document.getElementById('stdLuxMax').value = std && std.lux_max !== undefined ? std.lux_max : '';
+  document.getElementById('stdTempMin').value = std && std.temp_min !== undefined ? std.temp_min : '';
+  document.getElementById('stdTempMax').value = std && std.temp_max !== undefined ? std.temp_max : '';
+  document.getElementById('stdHumMin').value = std && std.humidity_min !== undefined ? std.humidity_min : '';
+  document.getElementById('stdHumMax').value = std && std.humidity_max !== undefined ? std.humidity_max : '';
+  document.getElementById('stdNoiseMax').value = std && std.noise_max !== undefined ? std.noise_max : '';
+  document.getElementById('stdPressureMin').value = std && std.pressure_diff_min_pa !== undefined ? std.pressure_diff_min_pa : '';
+  document.getElementById('standardModal').classList.remove('hidden');
+}
+
+document.getElementById('standardForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  var payload = {
+    id: document.getElementById('standardId').value || null,
+    room_id: document.getElementById('stdRoom').value,
+    lux_min: numberOrNull(document.getElementById('stdLuxMin').value),
+    lux_max: numberOrNull(document.getElementById('stdLuxMax').value),
+    temp_min: numberOrNull(document.getElementById('stdTempMin').value),
+    temp_max: numberOrNull(document.getElementById('stdTempMax').value),
+    humidity_min: numberOrNull(document.getElementById('stdHumMin').value),
+    humidity_max: numberOrNull(document.getElementById('stdHumMax').value),
+    noise_max: numberOrNull(document.getElementById('stdNoiseMax').value),
+    pressure_diff_min_pa: numberOrNull(document.getElementById('stdPressureMin').value)
+  };
+  try {
+    await api('saveStandard', payload);
+    showError(null);
+    document.getElementById('standardModal').classList.add('hidden');
+    await loadMasters();
+    alert('Standar berhasil disimpan.');
+  } catch (err) {
+    showError('Gagal menyimpan standar: ' + err.message);
+  }
+});
+
+/* ---------- Boot ---------- */
+window.addEventListener('load', init);
+</script>
+</body>
+</html>

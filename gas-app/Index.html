@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>K3RS Monitor - Google Apps Script</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    html.dark body { background-color: #0f172a; color: #e2e8f0; }
+    html.dark .bg-white { background-color: #1e293b !important; }
+    html.dark .bg-slate-50 { background-color: #0f172a !important; }
+    html.dark .bg-slate-100 { background-color: #334155 !important; }
+    html.dark .border-slate-200, html.dark .border-slate-100 { border-color: #334155 !important; }
+    html.dark .text-slate-800, html.dark .text-slate-700 { color: #f1f5f9 !important; }
+    html.dark .text-slate-600 { color: #cbd5e1 !important; }
+    html.dark .text-slate-500, html.dark .text-slate-400 { color: #94a3b8 !important; }
+    html.dark input, html.dark select, html.dark textarea { background-color: #0f172a !important; border-color: #475569 !important; color: #f1f5f9 !important; }
+    html.dark .divide-slate-100 > :not(:last-child) { border-color: #334155 !important; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased" x-data="k3rsApp()" x-init="init()">
+
+  <!-- Loading Overlay -->
+  <div x-show="loading" class="fixed inset-0 bg-black/30 z-50 flex items-center justify-center">
+    <div class="bg-white px-6 py-4 rounded-xl shadow text-sm font-medium">Memproses...</div>
+  </div>
+
+  <!-- Login Screen -->
+  <template x-if="!user">
+    <div class="min-h-screen flex items-center justify-center p-4">
+      <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
+        <h1 class="text-xl font-bold text-teal-700">K3RS Monitor</h1>
+        <p class="text-sm text-slate-500 mt-1 mb-6">Pemantauan Lingkungan Ruangan RS (GAS)</p>
+        <div x-show="error" x-text="error" class="mb-4 p-3 rounded-lg bg-rose-50 text-rose-700 text-sm"></div>
+        <form @submit.prevent="doLogin()" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium mb-1">Email</label>
+            <input type="email" x-model="loginForm.email" required class="w-full rounded-lg border-slate-300 text-sm p-2 border">
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Kata Sandi</label>
+            <input type="password" x-model="loginForm.password" required class="w-full rounded-lg border-slate-300 text-sm p-2 border">
+          </div>
+          <button type="submit" class="w-full py-2.5 bg-teal-600 text-white rounded-lg font-medium hover:bg-teal-700">Masuk</button>
+        </form>
+        <p class="text-xs text-slate-400 mt-4">Default: admin@rs.test / password</p>
+      </div>
+    </div>
+  </template>
+
+  <!-- Main App -->
+  <template x-if="user">
+    <div class="min-h-screen flex">
+      <!-- Sidebar -->
+      <aside class="w-64 bg-white border-r border-slate-200 hidden md:flex md:flex-col">
+        <div class="p-5 border-b border-slate-200">
+          <div class="text-lg font-bold text-teal-700">K3RS Monitor</div>
+          <p class="text-xs text-slate-500">Google Apps Script Edition</p>
+        </div>
+        <nav class="flex-1 p-4 space-y-1 text-sm">
+          <button @click="page='dashboard'" :class="page==='dashboard' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="w-full text-left px-3 py-2 rounded-lg">Dashboard</button>
+          <button @click="page='measurements'" :class="page==='measurements' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="w-full text-left px-3 py-2 rounded-lg">Data Pengukuran</button>
+          <template x-if="['admin','petugas'].includes(user.role)">
+            <button @click="openMeasurementForm()" :class="page==='measurement_form' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="w-full text-left px-3 py-2 rounded-lg">+ Input Pengukuran</button>
+          </template>
+          <template x-if="user.role==='admin'">
+            <div>
+              <div class="pt-4 pb-1 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Master Data</div>
+              <button @click="page='wards'" :class="page==='wards' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="w-full text-left px-3 py-2 rounded-lg">Bangsal &amp; Standar</button>
+              <button @click="page='rooms'" :class="page==='rooms' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="w-full text-left px-3 py-2 rounded-lg">Kamar</button>
+              <button @click="page='instruments'" :class="page==='instruments' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="w-full text-left px-3 py-2 rounded-lg">Alat Ukur</button>
+              <button @click="page='devices'" :class="page==='devices' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="w-full text-left px-3 py-2 rounded-lg">Perangkat</button>
+              <button @click="page='users'" :class="page==='users' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="w-full text-left px-3 py-2 rounded-lg">Manajemen User</button>
+            </div>
+          </template>
+        </nav>
+        <div class="p-4 border-t border-slate-200 text-xs text-slate-600">
+          <div class="font-semibold" x-text="user.name"></div>
+          <div class="text-slate-400 uppercase" x-text="user.role"></div>
+          <button @click="logout()" class="mt-2 text-rose-600 hover:underline">Keluar</button>
+        </div>
+      </aside>
+
+      <!-- Main -->
+      <div class="flex-1 flex flex-col min-w-0">
+        <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+          <h1 class="text-lg font-semibold capitalize" x-text="pageTitle()"></h1>
+          <button @click="toggleDark()" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium hover:bg-slate-100" x-text="dark ? '☀️ Light' : '🌙 Dark'"></button>
+        </header>
+
+        <main class="p-6 flex-1 space-y-6">
+          <div x-show="notice" x-text="notice" class="p-3 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 text-sm"></div>
+          <div x-show="error" x-text="error" class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-sm"></div>
+
+          <!-- DASHBOARD -->
+          <div x-show="page==='dashboard'">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+              <div class="bg-white p-4 rounded-xl border border-slate-200"><div class="text-xs text-slate-500">Bangsal Aktif</div><div class="text-2xl font-bold mt-1" x-text="data.wards.length"></div></div>
+              <div class="bg-white p-4 rounded-xl border border-slate-200"><div class="text-xs text-slate-500">Kamar Aktif</div><div class="text-2xl font-bold mt-1" x-text="data.rooms.length"></div></div>
+              <div class="bg-white p-4 rounded-xl border border-slate-200"><div class="text-xs text-slate-500">Kepatuhan (MS)</div><div class="text-2xl font-bold text-teal-600 mt-1" x-text="kpis().pct"></div></div>
+              <div class="bg-white p-4 rounded-xl border border-slate-200"><div class="text-xs text-slate-500">Pengukuran TMS</div><div class="text-2xl font-bold text-rose-600 mt-1" x-text="kpis().tms"></div></div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+              <div class="p-4 border-b border-slate-200 font-semibold">Monitoring Terkini</div>
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-600"><tr><th class="p-3">Tanggal</th><th class="p-3">Ruangan</th><th class="p-3">Lux</th><th class="p-3">Suhu</th><th class="p-3">RH</th><th class="p-3">Bising</th><th class="p-3">ACH</th><th class="p-3">Status</th><th class="p-3">Alur</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                  <template x-for="m in data.measurements.slice(0,10)" :key="m.id">
+                    <tr>
+                      <td class="p-3" x-text="m.measured_at.replace('T',' ')"></td>
+                      <td class="p-3 font-medium" x-text="roomLabel(m.room_id)"></td>
+                      <td class="p-3" x-text="m.lux_value || '-'"></td>
+                      <td class="p-3" x-text="m.temp_value || '-'"></td>
+                      <td class="p-3" x-text="m.humidity_value || '-'"></td>
+                      <td class="p-3" x-text="m.noise_value || '-'"></td>
+                      <td class="p-3" x-text="m.ach_value || '-'"></td>
+                      <td class="p-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold" :class="badgeClass(m.compliance_status)" x-text="m.compliance_status"></span></td>
+                      <td class="p-3 text-xs uppercase" x-text="m.workflow_status"></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- DATA PENGUKURAN -->
+          <div x-show="page==='measurements'" class="space-y-4">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap gap-3 items-end justify-between">
+              <div class="flex flex-wrap gap-3">
+                <div><label class="block text-xs text-slate-500 mb-1">Bulan</label><input type="month" x-model="filter.month" class="rounded-lg border p-2 text-sm"></div>
+                <div><label class="block text-xs text-slate-500 mb-1">Kepatuhan</label><select x-model="filter.compliance" class="rounded-lg border p-2 text-sm"><option value="">Semua</option><option value="MS">MS</option><option value="TMS">TMS</option><option value="INCOMPLETE">INCOMPLETE</option></select></div>
+                <div><label class="block text-xs text-slate-500 mb-1">Alur</label><select x-model="filter.workflow" class="rounded-lg border p-2 text-sm"><option value="">Semua</option><option value="submitted">Submitted</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></div>
+              </div>
+              <button @click="exportCsv()" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm">Ekspor CSV/Excel</button>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50"><tr><th class="p-3">Tanggal</th><th class="p-3">Ruangan</th><th class="p-3">Kepatuhan</th><th class="p-3">Alur</th><th class="p-3">Aksi</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                  <template x-for="m in filteredMeasurements()" :key="m.id">
+                    <tr>
+                      <td class="p-3" x-text="m.measured_at.replace('T',' ')"></td>
+                      <td class="p-3 font-medium" x-text="roomLabel(m.room_id)"></td>
+                      <td class="p-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold" :class="badgeClass(m.compliance_status)" x-text="m.compliance_status"></span></td>
+                      <td class="p-3 text-xs uppercase" x-text="m.workflow_status"></td>
+                      <td class="p-3 flex gap-3">
+                        <button @click="viewMeasurement(m)" class="text-teal-600 hover:underline">Detail</button>
+                        <button @click="editMeasurement(m)" class="text-amber-600 hover:underline">Edit</button>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- FORM PENGUKURAN -->
+          <div x-show="page==='measurement_form'">
+            <form @submit.prevent="submitMeasurement()" class="bg-white p-6 rounded-xl border border-slate-200 max-w-4xl space-y-5">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-sm font-medium mb-1">Bangsal</label>
+                  <select x-model="mForm.ward_id" required class="w-full rounded-lg border p-2 text-sm">
+                    <option value="">-- Pilih Bangsal --</option>
+                    <template x-for="w in data.wards" :key="w.id"><option :value="w.id" x-text="w.name"></option></template>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-sm font-medium mb-1">Kamar</label>
+                  <select x-model="mForm.room_id" required class="w-full rounded-lg border p-2 text-sm">
+                    <option value="">-- Pilih Kamar --</option>
+                    <template x-for="r in data.rooms.filter(rm => rm.ward_id == mForm.ward_id)" :key="r.id"><option :value="r.id" x-text="`${r.room_code} - ${r.name} (${r.volume} m3)`"></option></template>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-sm font-medium mb-1">Waktu</label>
+                  <input type="datetime-local" x-model="mForm.measured_at" required class="w-full rounded-lg border p-2 text-sm">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-2">Alat Ukur (minimal 1)</label>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <template x-for="i in data.instruments" :key="i.id">
+                    <label class="flex items-center gap-2 p-2 border rounded-lg text-sm">
+                      <input type="checkbox" :value="i.id" x-model="mForm.instrument_ids">
+                      <span x-text="`${i.name} (${i.serial_number})`"></span>
+                      <span class="text-xs ml-auto text-slate-400" x-text="'Kal: '+i.calibration_due"></span>
+                    </label>
+                  </template>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between mb-2">
+                  <label class="text-sm font-medium">Pencahayaan (Lux) <span x-show="activeStd()" class="text-xs text-teal-600" x-text="`[Standar: ${activeStd()?.min_lux ?? '-'} - ${activeStd()?.max_lux ?? '-'}]`"></span></label>
+                  <button type="button" @click="mForm.lux_points.push('')" class="text-xs text-teal-600">+ Tambah Titik</button>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                  <template x-for="(p, idx) in mForm.lux_points" :key="idx">
+                    <input type="number" step="0.01" x-model="mForm.lux_points[idx]" :placeholder="`Titik ${idx+1}`" class="rounded-lg border p-2 text-sm">
+                  </template>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div><label class="block text-sm font-medium mb-1">Suhu (&deg;C) <span x-show="activeStd()" class="block text-xs text-teal-600" x-text="`${activeStd()?.min_temp}-${activeStd()?.max_temp}`"></span></label><input type="number" step="0.01" x-model="mForm.temp_value" class="w-full rounded-lg border p-2 text-sm"></div>
+                <div><label class="block text-sm font-medium mb-1">RH (%) <span x-show="activeStd()" class="block text-xs text-teal-600" x-text="`${activeStd()?.min_humidity}-${activeStd()?.max_humidity}`"></span></label><input type="number" step="0.01" x-model="mForm.humidity_value" class="w-full rounded-lg border p-2 text-sm"></div>
+                <div><label class="block text-sm font-medium mb-1">Bising (dBA) <span x-show="activeStd()" class="block text-xs text-teal-600" x-text="`Maks ${activeStd()?.max_noise}`"></span></label><input type="number" step="0.01" x-model="mForm.noise_value" class="w-full rounded-lg border p-2 text-sm"></div>
+                <div><label class="block text-sm font-medium mb-1">Tekanan (Pa)</label><input type="number" step="0.01" x-model="mForm.pressure_diff_pa" class="w-full rounded-lg border p-2 text-sm"></div>
+              </div>
+
+              <div class="border-t pt-4">
+                <label class="block text-sm font-medium mb-2">Airflow / ACH</label>
+                <select x-model="mForm.airflow_unit" class="rounded-lg border p-2 text-sm mb-3">
+                  <option value="">-- Tidak Diukur --</option>
+                  <option value="m3h">Debit Langsung (m3/jam)</option>
+                  <option value="cfm">Debit CFM</option>
+                  <option value="points">Anemometer (Kecepatan x Luas)</option>
+                </select>
+                <div x-show="mForm.airflow_unit==='m3h' || mForm.airflow_unit==='cfm'"><input type="number" step="0.01" x-model="mForm.airflow_input" placeholder="Nilai debit" class="rounded-lg border p-2 text-sm w-64"></div>
+                <div x-show="mForm.airflow_unit==='points'" class="space-y-2">
+                  <template x-for="(ap, idx) in mForm.airflow_points" :key="idx">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-2">
+                      <select @change="applyDevice(idx, $event.target.value)" class="rounded-lg border p-2 text-sm">
+                        <option value="">-- Pilih Perangkat (Opsional) --</option>
+                        <template x-for="d in data.devices" :key="d.id">
+                          <option :value="d.id" x-text="`${d.type}: ${d.name} (${d.area_m2} m2)`"></option>
+                        </template>
+                      </select>
+                      <input type="text" x-model="ap.label" placeholder="Label" class="rounded-lg border p-2 text-sm">
+                      <input type="number" step="0.01" x-model="ap.velocity_ms" placeholder="Kecepatan (m/s)" class="rounded-lg border p-2 text-sm">
+                      <input type="number" step="0.0001" x-model="ap.area_m2" placeholder="Luas m2" class="rounded-lg border p-2 text-sm">
+                    </div>
+                  </template>
+                  <button type="button" @click="mForm.airflow_points.push({label:'Diffuser '+(mForm.airflow_points.length+1), velocity_ms:'', area_m2:''})" class="text-xs text-teal-600">+ Tambah Perangkat / Diffuser</button>
+                </div>
+                <div x-show="mForm.airflow_unit!==''" class="mt-3 p-3 rounded-lg bg-slate-50 border text-sm">
+                  Pratinjau ACH: <strong class="text-teal-700" x-text="previewAch() + ' /jam'"></strong>
+                </div>
+              </div>
+
+              <button type="submit" class="px-6 py-2.5 bg-teal-600 text-white rounded-lg font-medium">Simpan Pengukuran</button>
+            </form>
+          </div>
+
+          <!-- DETAIL PENGUKURAN -->
+          <div x-show="page==='measurement_detail' && selectedM" class="bg-white p-6 rounded-xl border border-slate-200 max-w-3xl space-y-4">
+            <div class="flex justify-between items-center border-b pb-3">
+              <div><h2 class="font-bold text-lg" x-text="roomLabel(selectedM?.room_id)"></h2><p class="text-xs text-slate-500" x-text="selectedM?.measured_at"></p></div>
+              <span class="px-3 py-1 rounded-full text-xs font-bold" :class="badgeClass(selectedM?.compliance_status)" x-text="`${selectedM?.compliance_status} (${selectedM?.workflow_status})`"></span>
+            </div>
+            <div class="grid grid-cols-3 gap-3 text-sm">
+              <div class="p-3 border rounded-lg"><div class="text-xs text-slate-500">Lux</div><div class="font-bold" x-text="selectedM?.lux_value || '-'"></div><div class="text-xs" x-text="selectedM?.lux_status"></div></div>
+              <div class="p-3 border rounded-lg"><div class="text-xs text-slate-500">Suhu</div><div class="font-bold" x-text="selectedM?.temp_value || '-'"></div><div class="text-xs" x-text="selectedM?.temp_status"></div></div>
+              <div class="p-3 border rounded-lg"><div class="text-xs text-slate-500">RH</div><div class="font-bold" x-text="selectedM?.humidity_value || '-'"></div><div class="text-xs" x-text="selectedM?.humidity_status"></div></div>
+              <div class="p-3 border rounded-lg"><div class="text-xs text-slate-500">Bising</div><div class="font-bold" x-text="selectedM?.noise_value || '-'"></div><div class="text-xs" x-text="selectedM?.noise_status"></div></div>
+              <div class="p-3 border rounded-lg"><div class="text-xs text-slate-500">ACH</div><div class="font-bold" x-text="selectedM?.ach_value || '-'"></div><div class="text-xs" x-text="selectedM?.ach_status"></div></div>
+              <div class="p-3 border rounded-lg"><div class="text-xs text-slate-500">Tekanan</div><div class="font-bold" x-text="selectedM?.pressure_diff_pa || '-'"></div><div class="text-xs" x-text="selectedM?.pressure_status"></div></div>
+            </div>
+            <div x-show="selectedM?.workflow_status==='submitted' && ['admin','verifikator'].includes(user.role)" class="flex gap-3 pt-3 border-t">
+              <button @click="doVerify(selectedM.id)" class="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm">Verifikasi &amp; Kunci</button>
+              <button @click="doReject(selectedM.id)" class="px-4 py-2 bg-rose-600 text-white rounded-lg text-sm">Tolak</button>
+            </div>
+          </div>
+
+          <!-- MASTER BANGSAL -->
+          <div x-show="page==='wards'" class="space-y-4">
+            <form @submit.prevent="doSaveWard()" class="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap gap-3 items-end">
+              <div><label class="block text-xs mb-1">Kode</label><input type="text" x-model="wForm.code" required class="border rounded-lg p-2 text-sm"></div>
+              <div><label class="block text-xs mb-1">Nama Bangsal</label><input type="text" x-model="wForm.name" required class="border rounded-lg p-2 text-sm"></div>
+              <button type="submit" class="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm" x-text="wForm.id ? 'Update' : '+ Tambah'"></button>
+            </form>
+            <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+              <table class="w-full text-sm text-left"><thead class="bg-slate-50"><tr><th class="p-3">Kode</th><th class="p-3">Nama</th><th class="p-3">Aksi</th></tr></thead>
+                <tbody class="divide-y">
+                  <template x-for="w in data.wards" :key="w.id">
+                    <tr><td class="p-3 font-mono" x-text="w.code"></td><td class="p-3" x-text="w.name"></td><td class="p-3 flex gap-3"><button @click="wForm={...w}" class="text-amber-600">Edit</button><button @click="doDeleteWard(w.id)" class="text-rose-600">Hapus</button></td></tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- MASTER KAMAR -->
+          <div x-show="page==='rooms'" class="space-y-4">
+            <form @submit.prevent="doSaveRoom()" class="bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
+              <div><label class="block text-xs mb-1">Bangsal</label><select x-model="rForm.ward_id" required class="w-full border rounded-lg p-2 text-sm"><option value="">Pilih</option><template x-for="w in data.wards" :key="w.id"><option :value="w.id" x-text="w.name"></option></template></select></div>
+              <div><label class="block text-xs mb-1">Nama Kamar</label><input type="text" x-model="rForm.name" required class="w-full border rounded-lg p-2 text-sm"></div>
+              <div><label class="block text-xs mb-1">P (m)</label><input type="number" step="0.01" x-model="rForm.length" required class="w-full border rounded-lg p-2 text-sm"></div>
+              <div><label class="block text-xs mb-1">L (m)</label><input type="number" step="0.01" x-model="rForm.width" required class="w-full border rounded-lg p-2 text-sm"></div>
+              <div><label class="block text-xs mb-1">T (m)</label><input type="number" step="0.01" x-model="rForm.height" required class="w-full border rounded-lg p-2 text-sm"></div>
+              <button type="submit" class="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm" x-text="rForm.id ? 'Update' : '+ Tambah'"></button>
+            </form>
+            <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+              <table class="w-full text-sm text-left"><thead class="bg-slate-50"><tr><th class="p-3">Kode</th><th class="p-3">Nama</th><th class="p-3">Volume</th><th class="p-3">Aksi</th></tr></thead>
+                <tbody class="divide-y">
+                  <template x-for="r in data.rooms" :key="r.id">
+                    <tr><td class="p-3 font-mono" x-text="r.room_code"></td><td class="p-3" x-text="r.name"></td><td class="p-3" x-text="r.volume + ' m3'"></td><td class="p-3 flex gap-3"><button @click="rForm={...r}" class="text-amber-600">Edit</button><button @click="doDeleteRoom(r.id)" class="text-rose-600">Hapus</button></td></tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- MASTER ALAT -->
+          <div x-show="page==='instruments'" class="space-y-4">
+            <form @submit.prevent="doSaveInstrument()" class="bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
+              <div><label class="block text-xs mb-1">Nama</label><input type="text" x-model="iForm.name" required class="w-full border rounded-lg p-2 text-sm"></div>
+              <div><label class="block text-xs mb-1">Tipe</label><select x-model="iForm.type" required class="w-full border rounded-lg p-2 text-sm"><option value="lux_meter">Lux Meter</option><option value="thermohygrometer">Thermohygrometer</option><option value="sound_level_meter">Sound Level</option><option value="anemometer">Anemometer</option></select></div>
+              <div><label class="block text-xs mb-1">No Seri</label><input type="text" x-model="iForm.serial_number" required class="w-full border rounded-lg p-2 text-sm"></div>
+              <div><label class="block text-xs mb-1">Tgl Kalibrasi</label><input type="date" x-model="iForm.calibration_date" required class="w-full border rounded-lg p-2 text-sm"></div>
+              <div><label class="block text-xs mb-1">Jatuh Tempo</label><input type="date" x-model="iForm.calibration_due" required class="w-full border rounded-lg p-2 text-sm"></div>
+              <button type="submit" class="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm" x-text="iForm.id ? 'Update' : '+ Tambah'"></button>
+            </form>
+            <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+              <table class="w-full text-sm text-left"><thead class="bg-slate-50"><tr><th class="p-3">Nama</th><th class="p-3">No Seri</th><th class="p-3">Jatuh Tempo</th><th class="p-3">Aksi</th></tr></thead>
+                <tbody class="divide-y">
+                  <template x-for="i in data.instruments" :key="i.id">
+                    <tr><td class="p-3" x-text="i.name"></td><td class="p-3 font-mono" x-text="i.serial_number"></td><td class="p-3" x-text="i.calibration_due"></td><td class="p-3 flex gap-3"><button @click="iForm={...i}" class="text-amber-600">Edit</button><button @click="doDeleteInstrument(i.id)" class="text-rose-600">Hapus</button></td></tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- MASTER PERANGKAT -->
+          <div x-show="page==='devices'" class="space-y-4">
+            <form @submit.prevent="doSaveDevice()" class="bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
+              <div><label class="block text-xs mb-1">Nama Perangkat</label><input type="text" x-model="dForm.name" required placeholder="Mis. AC Ruang 1" class="w-full border rounded-lg p-2 text-sm"></div>
+              <div><label class="block text-xs mb-1">Jenis</label><select x-model="dForm.type" required class="w-full border rounded-lg p-2 text-sm"><option value="AC">AC</option><option value="Exhaust">Exhaust</option><option value="Kipas Angin">Kipas Angin</option></select></div>
+              <div><label class="block text-xs mb-1">Panjang (m)</label><input type="number" step="0.001" x-model="dForm.length_m" placeholder="Persegi" class="w-full border rounded-lg p-2 text-sm"></div>
+              <div><label class="block text-xs mb-1">Lebar (m)</label><input type="number" step="0.001" x-model="dForm.width_m" placeholder="Persegi" class="w-full border rounded-lg p-2 text-sm"></div>
+              <div><label class="block text-xs mb-1">Jari-jari (m)</label><input type="number" step="0.001" x-model="dForm.radius_m" placeholder="Lingkaran" class="w-full border rounded-lg p-2 text-sm"></div>
+              <button type="submit" class="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm" x-text="dForm.id ? 'Update' : '+ Tambah'"></button>
+            </form>
+            <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+              <table class="w-full text-sm text-left"><thead class="bg-slate-50"><tr><th class="p-3">Nama</th><th class="p-3">Jenis</th><th class="p-3">P x L (m)</th><th class="p-3">Jari-jari (m)</th><th class="p-3">Luas (m2)</th><th class="p-3">Aksi</th></tr></thead>
+                <tbody class="divide-y">
+                  <template x-for="d in data.devices" :key="d.id">
+                    <tr><td class="p-3 font-medium" x-text="d.name"></td><td class="p-3" x-text="d.type"></td><td class="p-3" x-text="d.length_m ? `${d.length_m} x ${d.width_m}` : '-'"></td><td class="p-3" x-text="d.radius_m || '-'"></td><td class="p-3 font-semibold" x-text="d.area_m2 + ' m2'"></td><td class="p-3 flex gap-3"><button @click="dForm={...d}" class="text-amber-600">Edit</button><button @click="doDeleteDevice(d.id)" class="text-rose-600">Hapus</button></td></tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- MASTER USER -->
+          <div x-show="page==='users'" class="space-y-4">
+            <form @submit.prevent="doSaveUser()" class="bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
+              <div><label class="block text-xs mb-1">Nama</label><input type="text" x-model="uForm.name" required class="w-full border rounded-lg p-2 text-sm"></div>
+              <div><label class="block text-xs mb-1">Email</label><input type="email" x-model="uForm.email" required class="w-full border rounded-lg p-2 text-sm"></div>
+              <div><label class="block text-xs mb-1">Password</label><input type="password" x-model="uForm.password" class="w-full border rounded-lg p-2 text-sm"></div>
+              <div><label class="block text-xs mb-1">Peran</label><select x-model="uForm.role" class="w-full border rounded-lg p-2 text-sm"><option value="admin">Admin</option><option value="verifikator">Verifikator</option><option value="petugas">Petugas</option><option value="manajemen">Manajemen</option></select></div>
+              <button type="submit" class="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm" x-text="uForm.id ? 'Update' : '+ Tambah'"></button>
+            </form>
+            <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+              <table class="w-full text-sm text-left"><thead class="bg-slate-50"><tr><th class="p-3">Nama</th><th class="p-3">Email</th><th class="p-3">Peran</th><th class="p-3">Aksi</th></tr></thead>
+                <tbody class="divide-y">
+                  <template x-for="u in data.users" :key="u.id">
+                    <tr><td class="p-3" x-text="u.name"></td><td class="p-3" x-text="u.email"></td><td class="p-3 uppercase text-xs" x-text="u.role"></td><td class="p-3 flex gap-3"><button @click="uForm={...u, password:''}" class="text-amber-600">Edit</button><button @click="doDeleteUser(u.id)" class="text-rose-600">Hapus</button></td></tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </main>
+      </div>
+    </div>
+  </template>
+
+  <script>
+    function k3rsApp() {
+      return {
+        loading: false,
+        dark: localStorage.theme === 'dark',
+        user: null,
+        page: 'dashboard',
+        notice: '',
+        error: '',
+        loginForm: { email: '', password: '' },
+        data: { wards: [], standards: [], rooms: [], instruments: [], devices: [], measurements: [], users: [] },
+        filter: { month: '', compliance: '', workflow: '' },
+        selectedM: null,
+        mForm: { id: null, ward_id: '', room_id: '', measured_at: '', lux_points: [''], temp_value: '', humidity_value: '', noise_value: '', pressure_diff_pa: '', airflow_unit: '', airflow_input: '', airflow_points: [{ label: 'Diffuser 1', velocity_ms: '', area_m2: '' }], instrument_ids: [], notes: '' },
+        wForm: { id: null, code: '', name: '' },
+        rForm: { id: null, ward_id: '', name: '', length: '', width: '', height: '' },
+        iForm: { id: null, name: '', type: 'lux_meter', serial_number: '', calibration_date: '', calibration_due: '' },
+        dForm: { id: null, name: '', type: 'AC', length_m: '', width_m: '', radius_m: '' },
+        uForm: { id: null, name: '', email: '', password: '', role: 'petugas' },
+
+        init() {
+          if (this.dark) document.documentElement.classList.add('dark');
+        },
+        toggleDark() {
+          this.dark = !this.dark;
+          document.documentElement.classList.toggle('dark', this.dark);
+          localStorage.theme = this.dark ? 'dark' : 'light';
+        },
+        pageTitle() {
+          const map = { dashboard: 'Dashboard', measurements: 'Data Pengukuran', measurement_form: 'Input Pengukuran', measurement_detail: 'Detail Pengukuran', wards: 'Master Bangsal', rooms: 'Master Kamar', instruments: 'Master Alat Ukur', devices: 'Master Perangkat', users: 'Manajemen User' };
+          return map[this.page] || 'K3RS Monitor';
+        },
+        run(fn, ...args) {
+          this.loading = true; this.error = ''; this.notice = '';
+          return new Promise((resolve, reject) => {
+            google.script.run
+              .withSuccessHandler(res => { this.loading = false; resolve(res); })
+              .withFailureHandler(err => { this.loading = false; this.error = err.message || String(err); reject(err); })
+              [fn](...args);
+          });
+        },
+        async doLogin() {
+          this.user = await this.run('login', this.loginForm.email, this.loginForm.password);
+          this.data = await this.run('getAppData');
+        },
+        logout() { this.user = null; },
+        roomLabel(id) {
+          const r = this.data.rooms.find(x => String(x.id) === String(id));
+          if (!r) return '-';
+          const w = this.data.wards.find(x => String(x.id) === String(r.ward_id));
+          return `${w ? w.code : ''} - ${r.name}`;
+        },
+        badgeClass(st) {
+          if (st === 'MS') return 'bg-emerald-100 text-emerald-700';
+          if (st === 'TMS') return 'bg-rose-100 text-rose-700';
+          return 'bg-amber-100 text-amber-700';
+        },
+        kpis() {
+          const valid = this.data.measurements.filter(m => m.workflow_status !== 'rejected');
+          const ms = valid.filter(m => m.compliance_status === 'MS').length;
+          const tms = valid.filter(m => m.compliance_status === 'TMS').length;
+          return { pct: (ms + tms) ? ((ms / (ms + tms)) * 100).toFixed(1) + '%' : '-', tms };
+        },
+        filteredMeasurements() {
+          return this.data.measurements.filter(m => {
+            if (this.filter.month && !String(m.measured_at).startsWith(this.filter.month)) return false;
+            if (this.filter.compliance && m.compliance_status !== this.filter.compliance) return false;
+            if (this.filter.workflow && m.workflow_status !== this.filter.workflow) return false;
+            return true;
+          });
+        },
+        activeStd() {
+          return this.data.standards.find(s => String(s.ward_id) === String(this.mForm.ward_id) && !s.effective_to) || null;
+        },
+        openMeasurementForm() {
+          this.mForm = { id: null, ward_id: '', room_id: '', measured_at: new Date().toISOString().slice(0, 16), lux_points: [''], temp_value: '', humidity_value: '', noise_value: '', pressure_diff_pa: '', airflow_unit: '', airflow_input: '', airflow_points: [{ label: 'Diffuser 1', velocity_ms: '', area_m2: '' }], instrument_ids: [], notes: '' };
+          this.page = 'measurement_form';
+        },
+        editMeasurement(m) {
+          const r = this.data.rooms.find(x => String(x.id) === String(m.room_id));
+          this.mForm = {
+            id: m.id, ward_id: r ? r.ward_id : '', room_id: m.room_id, measured_at: m.measured_at,
+            lux_points: JSON.parse(m.lux_points_json || '[""]'),
+            temp_value: m.temp_value, humidity_value: m.humidity_value, noise_value: m.noise_value, pressure_diff_pa: m.pressure_diff_pa,
+            airflow_unit: m.airflow_unit, airflow_input: m.airflow_input,
+            airflow_points: JSON.parse(m.airflow_points_json || '[{"label":"Diffuser 1","velocity_ms":"","area_m2":""}]'),
+            instrument_ids: JSON.parse(m.instrument_ids_json || '[]'), notes: m.notes
+          };
+          this.page = 'measurement_form';
+        },
+        previewAch() {
+          const r = this.data.rooms.find(x => String(x.id) === String(this.mForm.room_id));
+          const vol = r ? Number(r.volume) : 0;
+          let q = 0;
+          if (this.mForm.airflow_unit === 'm3h') q = Number(this.mForm.airflow_input || 0);
+          else if (this.mForm.airflow_unit === 'cfm') q = Number(this.mForm.airflow_input || 0) * 1.699;
+          else if (this.mForm.airflow_unit === 'points') q = this.mForm.airflow_points.reduce((s, p) => s + (Number(p.velocity_ms || 0) * Number(p.area_m2 || 0) * 3600), 0);
+          return (vol > 0 && q > 0) ? (q / vol).toFixed(2) : '-';
+        },
+        async submitMeasurement() {
+          this.data = await this.run('saveMeasurement', this.mForm, this.user.id);
+          this.notice = 'Pengukuran tersimpan.';
+          this.page = 'measurements';
+        },
+        viewMeasurement(m) { this.selectedM = m; this.page = 'measurement_detail'; },
+        async doVerify(id) { this.data = await this.run('verifyMeasurement', id, this.user.id); this.selectedM = this.data.measurements.find(x => x.id === id); this.notice = 'Data diverifikasi.'; },
+        async doReject(id) { const note = prompt('Catatan penolakan:'); if (!note) return; this.data = await this.run('rejectMeasurement', id, note); this.selectedM = this.data.measurements.find(x => x.id === id); this.notice = 'Data ditolak.'; },
+        async doSaveWard() { this.data = await this.run('saveWard', this.wForm); this.wForm = { id: null, code: '', name: '' }; this.notice = 'Bangsal disimpan.'; },
+        async doDeleteWard(id) { if (confirm('Hapus?')) this.data = await this.run('deleteWard', id); },
+        async doSaveRoom() { this.data = await this.run('saveRoom', this.rForm); this.rForm = { id: null, ward_id: '', name: '', length: '', width: '', height: '' }; this.notice = 'Kamar disimpan.'; },
+        async doDeleteRoom(id) { if (confirm('Hapus?')) this.data = await this.run('deleteRoom', id); },
+        async doSaveInstrument() { this.data = await this.run('saveInstrument', this.iForm); this.iForm = { id: null, name: '', type: 'lux_meter', serial_number: '', calibration_date: '', calibration_due: '' }; this.notice = 'Alat ukur disimpan.'; },
+        async doDeleteInstrument(id) { if (confirm('Hapus?')) this.data = await this.run('deleteInstrument', id); },
+        async doSaveDevice() { this.data = await this.run('saveDevice', this.dForm); this.dForm = { id: null, name: '', type: 'AC', length_m: '', width_m: '', radius_m: '' }; this.notice = 'Perangkat disimpan.'; },
+        async doDeleteDevice(id) { if (confirm('Hapus?')) this.data = await this.run('deleteDevice', id); },
+        applyDevice(idx, devId) {
+          const d = this.data.devices.find(x => String(x.id) === String(devId));
+          if (!d) return;
+          this.mForm.airflow_points[idx].label = `${d.type}: ${d.name}`;
+          this.mForm.airflow_points[idx].area_m2 = d.area_m2;
+        },
+        async doSaveUser() { this.data = await this.run('saveUser', this.uForm); this.uForm = { id: null, name: '', email: '', password: '', role: 'petugas' }; this.notice = 'User disimpan.'; },
+        async doDeleteUser(id) { if (confirm('Hapus?')) this.data = await this.run('deleteUser', id); },
+        exportCsv() {
+          const rows = [['Tanggal', 'Ruangan', 'Lux', 'Suhu', 'RH', 'Bising', 'ACH', 'Tekanan', 'Kepatuhan', 'Alur']];
+          this.filteredMeasurements().forEach(m => rows.push([m.measured_at, this.roomLabel(m.room_id), m.lux_value, m.temp_value, m.humidity_value, m.noise_value, m.ach_value, m.pressure_diff_pa, m.compliance_status, m.workflow_status]));
+          const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+          a.download = 'pengukuran-lingkungan-rs.csv';
+          a.click();
+        }
+      };
+    }
+  </script>
+</body>
+</html>
